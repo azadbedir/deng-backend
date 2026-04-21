@@ -8,6 +8,9 @@ from typing import List, Dict
 import firebase_admin
 from firebase_admin import credentials, firestore, messaging
 from fastapi.responses import JSONResponse
+from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from firebase_admin import auth # token doğrulamak için auth modülü eklendi
 
 # --- API KEY ---
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY") 
@@ -26,6 +29,21 @@ if not firebase_admin._apps:
     firebase_admin.initialize_app(cred)
 
 db = firestore.client()
+
+# --- GÜVENLİK: FIREBASE TOKEN DOĞRULAMA ---
+security = HTTPBearer()
+
+def verify_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    try:
+        # Gelen token'ı Firebase ile doğrula
+        decoded_token = auth.verify_id_token(token)
+        return decoded_token # Doğrulanırsa kullanıcı bilgilerini (uid vs.) döndürür
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Geçersiz veya süresi dolmuş token! Yetkisiz erişim."
+        )
 
 # --- GELİŞMİŞ ROLLER VE KESİN DİL KURALLARI ---
 def get_system_instruction(role, target_lang, source_lang, level, scenario_prompt=""):
@@ -102,7 +120,7 @@ class ChatRequest(BaseModel):
     scenario_prompt: str = ""
 
 @app.post("/chat")
-def chat_endpoint(request: ChatRequest):
+def chat_endpoint(request: ChatRequest, , current_user: dict = Depends(verify_user)):
     try:
         system_instruction = get_system_instruction(
             request.role, 
@@ -142,7 +160,7 @@ def chat_endpoint(request: ChatRequest):
 
 # --- 2. GÖRSEL ZEKA ENDPOINT ---
 @app.post("/vision")
-async def vision_endpoint(file: UploadFile = File(...), prompt: str = Form(...), source_lang: str = Form(...)):
+async def vision_endpoint(file: UploadFile = File(...), prompt: str = Form(...), source_lang: str = Form(...),, current_user: dict = Depends(verify_user)):
     try:
         contents = await file.read()
         image = Image.open(io.BytesIO(contents))
@@ -170,7 +188,7 @@ class DefineRequest(BaseModel):
     learn_lang: str # YENİ: Kullanıcının o an hangi kursu okuduğunu alıyoruz
 
 @app.post("/define")
-def define_endpoint(request: DefineRequest):
+def define_endpoint(request: DefineRequest, , current_user: dict = Depends(verify_user)):
     try:
         # Gemini'den doğrudan bir JSON formatı istiyoruz ki verileri programatik olarak bölebilelim
         prompt = f"""
@@ -213,7 +231,7 @@ class TranslateRequest(BaseModel):
     target_lang: str  
 
 @app.post("/translate_sentence")
-def translate_sentence_endpoint(request: TranslateRequest):
+def translate_sentence_endpoint(request: TranslateRequest, , current_user: dict = Depends(verify_user)):
     try:
         prompt = (
             f"Translate the following sentence into {request.target_lang}. "
