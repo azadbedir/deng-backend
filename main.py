@@ -120,7 +120,7 @@ class ChatRequest(BaseModel):
     scenario_prompt: str = ""
 
 @app.post("/chat")
-def chat_endpoint(request: ChatRequest, , current_user: dict = Depends(verify_user)):
+def chat_endpoint(request: ChatRequest, current_user: dict = Depends(verify_user)):
     try:
         system_instruction = get_system_instruction(
             request.role, 
@@ -160,7 +160,7 @@ def chat_endpoint(request: ChatRequest, , current_user: dict = Depends(verify_us
 
 # --- 2. GÖRSEL ZEKA ENDPOINT ---
 @app.post("/vision")
-async def vision_endpoint(file: UploadFile = File(...), prompt: str = Form(...), source_lang: str = Form(...),, current_user: dict = Depends(verify_user)):
+async def vision_endpoint(file: UploadFile = File(...), prompt: str = Form(...), source_lang: str = Form(...), current_user: dict = Depends(verify_user)):
     try:
         contents = await file.read()
         image = Image.open(io.BytesIO(contents))
@@ -188,7 +188,7 @@ class DefineRequest(BaseModel):
     learn_lang: str # YENİ: Kullanıcının o an hangi kursu okuduğunu alıyoruz
 
 @app.post("/define")
-def define_endpoint(request: DefineRequest, , current_user: dict = Depends(verify_user)):
+def define_endpoint(request: DefineRequest, current_user: dict = Depends(verify_user)):
     try:
         # Gemini'den doğrudan bir JSON formatı istiyoruz ki verileri programatik olarak bölebilelim
         prompt = f"""
@@ -231,7 +231,7 @@ class TranslateRequest(BaseModel):
     target_lang: str  
 
 @app.post("/translate_sentence")
-def translate_sentence_endpoint(request: TranslateRequest, , current_user: dict = Depends(verify_user)):
+def translate_sentence_endpoint(request: TranslateRequest, current_user: dict = Depends(verify_user)):
     try:
         prompt = (
             f"Translate the following sentence into {request.target_lang}. "
