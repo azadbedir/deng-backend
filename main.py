@@ -111,6 +111,7 @@ def get_system_instruction(role, target_lang, source_lang, level, scenario_promp
 
 # --- CHAT MODELİ ---
 class ChatRequest(BaseModel):
+    uid: str = ""
     text: str
     role: str = "friend"
     target_lang: str = "English"
@@ -122,6 +123,30 @@ class ChatRequest(BaseModel):
 @app.post("/chat")
 def chat_endpoint(request: ChatRequest, current_user: dict = Depends(verify_user)):
     try:
+
+        # --- KOTA VE PRO KONTROL SİSTEMİ ---
+        if request.uid:
+            user_ref = db.collection('users').document(request.uid)
+            user_doc = user_ref.get()
+            
+            if user_doc.exists:
+                user_data = user_doc.to_dict()
+                is_pro = user_data.get('is_pro', False)
+                
+                if not is_pro: # Kullanıcı Pro değilse kotasına bak
+                    quota = user_data.get('message_quota')
+                    
+                    if quota is None:
+                        # Sisteme yeni giren birine hediye 10 hak veriyoruz (1'ini şimdi kullandı)
+                        user_ref.set({'message_quota': 9}, merge=True)
+                    elif quota <= 0:
+                        # KOTA BİTTİ! Google'a gitmeden direkt 429 hatası döndür
+                        return JSONResponse(status_code=429, content={"reply": "Quota Exceeded", "error": "429"})
+                    else:
+                        # Kotası var, 1 hakkını düşür
+                        user_ref.update({'message_quota': firestore.Increment(-1)})
+        # ------------------------------------------------
+        
         system_instruction = get_system_instruction(
             request.role, 
             request.target_lang, 
