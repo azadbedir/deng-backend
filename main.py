@@ -17,8 +17,8 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
 
 # --- YENİ NESİL MODEL GÜNCELLEMESİ ---
-model_text = "gemini-2.5-flash"         
-model_vision = "gemini-2.5-flash"
+model_text = "gemini-2.5-flash-lite"         
+model_vision = "gemini-2.5-flash-lite"
 
 app = FastAPI()
 
